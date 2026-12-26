@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>MATHSCAPE — An Interactive Learning Journey</title>
+  <meta
+    name="description"
+    content="An interactive learning journey for exploring sequences and series through story, challenges, and mathematical missions."
+  />
+  <meta property="og:title" content="MATHSCAPE — An Interactive Learning Journey" />
+  <meta
+    property="og:description"
+    content="An interactive learning journey for exploring sequences and series through story, challenges, and mathematical missions."
+  />
+
+  <link
+    rel="icon"
+    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✦</text></svg>"
+  />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@600;700&family=Nunito:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="css/v2.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Aset Audio Asli Mathscape -->
+  <audio id="background-music" preload="auto" loop>
+    <source src="./assets/Backsound.mp3" type="audio/mpeg" />
+  </audio>
+  <audio id="sfx-click" preload="auto">
+    <source src="./assets/click.mp3" type="audio/mpeg" />
+  </audio>
+  <audio id="sfx-correct" preload="auto">
+    <source src="./assets/correct.mp3" type="audio/mpeg" />
+  </audio>
+  <audio id="sfx-wrong" preload="auto">
+    <source src="./assets/wrong.mp3" type="audio/mpeg" />
+  </audio>
+
+  <!-- PANGGUNG DUNIA 3D UTAMA (Selalu Aktif & Terbuka) -->
+  <div id="scene-3d-mount" class="scene-layer" aria-label="Dunia petualangan 3D Mathscape"></div>
+  <div id="scene-2d-fallback" class="scene-2d-layer" hidden></div>
+
+  <!-- LAYAR MEMUAT INFORMATIF -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loading-card">
+      <div class="loading-iso-row" aria-hidden="true">
+        <img src="/assets/aistudio/tree-forest_4f81b5bf.png" alt="" />
+        <img src="/assets/aistudio/grass-river-bridge_20ef7c1c.png" alt="" />
+        <img src="/assets/aistudio/terrain-grass-hill_50066736.png" alt="" />
+        <img src="/assets/aistudio/rocks-large_b78aaadc.png" alt="" />
+      </div>
+      <h2 class="loading-title">Mathscape 2.0</h2>
+      <p>Menyiapkan dunia 3D, Hutan Pola, dan MATHI...</p>
+    </div>
+  </div>
+
+  <!-- TOP BAR 3 ZONA (Disembunyikan saat bermain di Hutan Pola & Main Menu agar 3D 100% imersif) -->
+  <header class="topbar-v2" id="topbar-v2" hidden>
+    <button type="button" class="brand-wordmark" data-route="welcome">Mathscape</button>
+
+    <nav class="topbar-nav" aria-label="Navigasi utama">
+      <button type="button" class="nav-link" data-route="world">Dunia</button>
+      <button type="button" class="nav-link" data-route="playground">Playground</button>
+      <button type="button" class="nav-link" data-route="arena">Arena</button>
+      <button type="button" class="nav-link" data-route="progress">Progres</button>
+      <button type="button" class="nav-link" data-route="teacher">Guru</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button type="button" class="btn-game btn-game-secondary topbar-cta" id="btn-theme-topbar" aria-label="Ganti mode terang atau gelap">Mode Gelap</button>
+      <button type="button" class="btn-game btn-game-primary topbar-cta" id="btn-audio-cta">Suara Aktif</button>
+    </div>
+  </header>
+
+  <!-- LAPISAN UI INTERAKTIF -->
+  <main class="ui-stage full-bleed" id="ui-stage">
+    <!-- MAIN MENU / WELCOME SCREEN (Open Live 3D Low Poly Forest Title HUD) -->
+    <section id="view-welcome" class="view-pane welcome-pane active">
+      <div class="welcome-scrim" aria-hidden="true"></div>
+      <div id="welcome-floats" class="welcome-floats-layer" aria-label="Pintasan pulau isometrik" hidden></div>
+
+      <!-- Baris Atas Mengambang: Judul Ringkas & Aksi Utama (3D Forest Terlihat Penuh) -->
+      <div class="welcome-top-hud">
+        <div class="welcome-brand-block">
+          <div class="menu-kicker-row">
+            <img src="/assets/aistudio/tree_baf36dfc.png" alt="" class="kicker-sprite" aria-hidden="true" />
+            <span class="menu-kicker">Hutan Pola 3D · Kelas III–VI</span>
+          </div>
+          <h1 class="menu-hero-title">Mathscape 2.0</h1>
+          <p class="menu-tagline">Discover Patterns. Build Mathematical Thinking.</p>
+        </div>
+
+        <div class="welcome-top-actions">
+          <div id="welcome-resume-slot" class="welcome-resume-center"></div>
+          <div class="menu-cta-center">
+            <button type="button" class="btn-game btn-game-emerald btn-menu-main" id="btn-continue-adventure" hidden>
+              Lanjutkan ke Hutan Pola
+            </button>
+            <button type="button" class="btn-game btn-game-primary btn-menu-main" id="btn-start-adventure">
+              Mulai Petualangan
+            </button>
+            <button type="button" class="btn-game btn-game-secondary compact-btn" id="btn-toggle-forest-preview" aria-pressed="false">
+              Lihat Hutan 3D
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Kembali Saat Mode Pratinjau Bebas Hutan 3D -->
+      <div class="welcome-preview-bar" id="welcome-preview-bar" hidden>
+        <span class="preview-hint">Seret untuk memutar · Gulir untuk zoom · Hutan Pola 3D</span>
+        <button type="button" class="btn-game btn-game-primary compact-btn" id="btn-exit-forest-preview">Tampilkan Menu</button>
+      </div>
+
+      <!-- Dock Bawah Ringkas: Pintasan & Drawer Wilayah/Warm-Up -->
+      <div class="welcome-bottom-dock" id="welcome-bottom-dock">
+        <div class="welcome-quick-rail">
+          <div class="menu-utility-row">
+            <button type="button" class="btn-game btn-game-secondary compact-btn" id="btn-toggle-welcome-hub" aria-expanded="false">
+              ▴ Wilayah &amp; Tebak Pola
+            </button>
+            <button type="button" class="btn-game btn-game-secondary compact-btn" id="btn-open-profile">Profil Pemain</button>
+            <button type="button" class="btn-game btn-game-secondary compact-btn" id="btn-open-settings">Pengaturan</button>
+            <button type="button" class="btn-game btn-game-secondary compact-btn" id="btn-open-resources">Panduan</button>
+            <button type="button" class="btn-game btn-game-secondary compact-btn" id="btn-theme-welcome" aria-label="Ganti mode terang atau gelap">Mode Gelap</button>
+            <span class="menu-util-sep" aria-hidden="true">|</span>
+            <button type="button" class="menu-text-link" data-route="world">Peta 5 Wilayah</button>
+            <span class="menu-dot-sep" aria-hidden="true">·</span>
+            <button type="button" class="menu-text-link" data-route="playground">Playground 3D</button>
+            <span class="menu-dot-sep" aria-hidden="true">·</span>
+            <button type="button" class="menu-text-link" data-route="teacher">Portal Guru</button>
+          </div>
+        </div>
+
+        <div class="welcome-interactive-grid" id="welcome-hub-drawer" hidden>
+          <div class="welcome-islands-panel">
+            <div class="welcome-panel-head">
+              <strong>Pilih Wilayah Petualangan</strong>
+              <span>Klik pulau untuk langsung menuju misi</span>
+            </div>
+            <div id="welcome-islands-strip" class="iso-islands-strip"></div>
+          </div>
+
+          <div id="welcome-warmup-card" class="welcome-warmup-card"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAYABLE 3D PATTERN FOREST (Vertical Slice HUD) -->
+    <section id="view-forest" class="view-pane forest-pane">
+      <div id="forest-hud-mount" class="forest-hud-layer"></div>
+    </section>
+
+    <!-- ADVENTURE WORLD (Peta 5 Pulau + Collapsible Dock) -->
+    <section id="view-world" class="view-pane world-pane">
+      <div class="world-top-strip" id="world-player-strip"></div>
+      <div class="world-mathi-tip" id="world-mathi-tip"></div>
+    </section>
+
+    <!-- LEARNING QUEST (World 1–5 Classic 7-Step View) -->
+    <section id="view-quest" class="view-pane scroll-pane">
+      <div id="quest-mount" class="pane-inner"></div>
+    </section>
+
+    <!-- PATTERN PLAYGROUND 3D -->
+    <section id="view-playground" class="view-pane playground-pane">
+      <div id="playground-mount" class="playground-dock-wrap"></div>
+    </section>
+
+    <!-- REASONING ARENA -->
+    <section id="view-arena" class="view-pane scroll-pane">
+      <div id="arena-mount" class="pane-inner"></div>
+    </section>
+
+    <!-- PROGRESS CENTER -->
+    <section id="view-progress" class="view-pane scroll-pane">
+      <div id="progress-mount" class="pane-inner"></div>
+    </section>
+
+    <!-- TEACHER DASHBOARD -->
+    <section id="view-teacher" class="view-pane scroll-pane">
+      <div id="teacher-mount" class="pane-inner"></div>
+    </section>
+  </main>
+
+  <!-- DOCK KONTROL BAWAH (Khusus Adventure World, Bisa Dilipat) -->
+  <div class="bottom-dock-wrap" id="world-bottom-dock" hidden>
+    <button type="button" class="dock-toggle-btn" id="btn-toggle-dock" aria-expanded="true">
+      ▾ Sembunyikan Kontrol
+    </button>
+    <div class="bottom-dock" id="bottom-dock-body">
+      <div class="dock-worlds" id="dock-worlds-list"></div>
+      <div class="dock-divider" aria-hidden="true"></div>
+      <div class="dock-utils">
+        <button type="button" class="btn-game btn-game-emerald compact-btn" id="btn-enter-forest-3d">Mainkan Hutan 3D</button>
+        <button type="button" class="btn-game btn-game-secondary compact-btn" id="btn-dock-settings">Atur</button>
+        <button type="button" class="btn-ghost compact-btn" id="btn-dock-reset-cam">Reset Kamera</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PROFIL PEMAIN (Nama, Fase B/C, Pilih Karakter + Animasi .glb 3D) -->
+  <div class="modal-backdrop" id="modal-profile" hidden>
+    <div class="modal-card modal-profile-card" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+      <div class="modal-head">
+        <h3 id="profile-modal-title">Profil Pemain &amp; Karakter 3D</h3>
+        <button type="button" class="btn-ghost" data-close="modal-profile">Tutup</button>
+      </div>
+      <div class="profile-layout-grid">
+        <div class="profile-preview-col">
+          <div id="profile-char-preview" class="char-preview-host"></div>
+          <p class="helper-text char-drag-hint">Geser karakter untuk memutar · pilih animasi di atas</p>
+        </div>
+        <div class="profile-form-col">
+          <div class="welcome-form-grid">
+            <div class="field-group">
+              <label for="inp-student-name">Nama Siswa</label>
+              <input type="text" id="inp-student-name" class="text-input" placeholder="Tulis namamu..." maxlength="40" autocomplete="name" />
+            </div>
+            <div class="field-group">
+              <label for="sel-phase">Jalur Pembelajaran</label>
+              <select id="sel-phase" class="ctrl-select">
+                <option value="B">Fase B (Kelas III–IV)</option>
+                <option value="C">Fase C (Kelas V–VI)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-group">
+            <span class="field-label">Pilih Karaktermu (Foto sesuai animasi 3D)</span>
+            <div class="avatar-picker char-portrait-grid" id="avatar-picker"></div>
+          </div>
+          <p class="helper-text">Progres, karakter pilihan, bintang, dan lencana tersimpan otomatis di perangkat ini.</p>
+        </div>
+      </div>
+      <div class="panel-actions between">
+        <button type="button" class="btn-ghost" data-close="modal-profile">Batal</button>
+        <button type="button" class="btn-game btn-game-primary" id="btn-save-profile">Simpan &amp; Mulai Bermain</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PENGATURAN (Audio, Grafis, Reduced Motion) -->
+  <div class="modal-backdrop" id="modal-settings" hidden>
+    <div class="modal-card modal-confirm-card settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head">
+        <h3 id="settings-title">Pengaturan Permainan</h3>
+        <button type="button" class="btn-ghost" data-close="modal-settings">Tutup</button>
+      </div>
+      <div class="settings-list">
+        <div class="setting-row">
+          <div>
+            <strong>Tema Tampilan</strong>
+            <div class="helper-text">Pilih mode Terang atau Gelap yang nyaman di mata</div>
+          </div>
+          <button type="button" class="btn-game btn-game-secondary compact-btn" id="btn-setting-theme">Mode Terang</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Suara &amp; Musik</strong>
+            <div class="helper-text">Aktifkan musik latar dan efek suara tombol</div>
+          </div>
+          <button type="button" class="btn-game btn-game-secondary compact-btn" id="btn-setting-audio">Suara Aktif</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Kualitas Grafis</strong>
+            <div class="helper-text">Pilih Mode 2D bila perangkat terasa berat</div>
+          </div>
+          <select id="sel-quality" class="ctrl-select compact-select" aria-label="Kualitas grafis">
+            <option value="auto">Otomatis</option>
+            <option value="high">Tinggi</option>
+            <option value="medium">Sedang</option>
+            <option value="low">Rendah</option>
+            <option value="2d">Mode 2D</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Gerakan Minimal (Aksesibilitas)</strong>
+            <div class="helper-text">Kurangi animasi kamera &amp; ayunan pulau</div>
+          </div>
+          <button type="button" class="btn-game btn-game-secondary compact-btn" id="btn-setting-motion">Normal</button>
+        </div>
+      </div>
+      <div class="panel-actions center">
+        <button type="button" class="btn-game btn-game-primary" data-close="modal-settings">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SUMBER BELAJAR & PANDUAN -->
+  <div class="modal-backdrop" id="modal-resources" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="res-modal-title">
+      <div class="modal-head">
+        <h3 id="res-modal-title">Panduan &amp; Sumber Belajar</h3>
+        <button type="button" class="btn-ghost" data-close="modal-resources">Tutup</button>
+      </div>
+      <div class="resource-grid" id="resource-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL GAMBAR (Guide.png / Knowme.png) -->
+  <div class="modal-backdrop" id="modal-image" hidden>
+    <div class="modal-card modal-image-card" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="img-modal-title">Panduan</h3>
+        <button type="button" class="btn-ghost" data-close="modal-image">Tutup</button>
+      </div>
+      <img id="img-modal-src" src="" alt="" class="modal-full-img" />
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI IN-APP -->
+  <div class="modal-backdrop" id="modal-confirm" hidden>
+    <div class="modal-card modal-confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title">Konfirmasi</h3>
+      <p id="confirm-message" class="helper-text"></p>
+      <div class="panel-actions center">
+        <button type="button" class="btn-ghost" id="confirm-cancel">Batal</button>
+        <button type="button" class="btn-danger" id="confirm-ok">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toast-v2" class="toast-v2" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/v2/app.js"></script>
+</body>
+</html>
