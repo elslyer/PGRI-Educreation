@@ -65,14 +65,14 @@ export function renderPlaygroundView(container, { store, audio, scene3d, is2DMod
       : `dikali ${state.step}`;
 
     container.innerHTML = `
-      <div class="playground-dock">
+      <div class="playground-dock playground-dock-compact">
         <div class="pg-head-row">
-          <div>
-            <div class="kicker-text">Pattern Playground 3D · ${state.mode === 'predict' ? 'Mode Prediksi' : 'Mode Eksplorasi Bebas'}</div>
+          <div class="pg-head-text">
+            <span class="kicker-text">Playground 3D</span>
             <p class="pg-prompt">
               ${state.mode === 'predict' && !state.revealed
-                ? `Jika tinggi balok pertama adalah <strong>${state.start}</strong> dan setiap balok berikutnya <strong>${stepText}</strong>, berapa tinggi balok ke-<strong>${state.count}</strong>?`
-                : `Pola terbentuk: <span class="mono-seq tabular-nums">${values.join(', ')}</span> (${stepText})`}
+                ? `Awal <strong>${state.start}</strong>, tiap balok <strong>${stepText}</strong>. Balok ke-<strong>${state.count}</strong> = ?`
+                : `Pola: <span class="mono-seq tabular-nums">${values.join(', ')}</span> (${stepText})`}
             </p>
           </div>
           <div class="seg-group">
@@ -85,38 +85,38 @@ export function renderPlaygroundView(container, { store, audio, scene3d, is2DMod
 
         <div class="pg-controls-grid">
           <div class="pg-ctrl">
-            <label for="pg-type">Aturan Pola</label>
-            <select id="pg-type" class="ctrl-select">
-              <option value="add" ${state.type === 'add' ? 'selected' : ''}>Penjumlahan (+)</option>
-              <option value="sub" ${state.type === 'sub' ? 'selected' : ''}>Pengurangan (−)</option>
-              ${!isPhaseB ? `<option value="mul" ${state.type === 'mul' ? 'selected' : ''}>Perkalian (×)</option>` : ''}
+            <label for="pg-type">Aturan</label>
+            <select id="pg-type" class="ctrl-select pg-compact-select">
+              <option value="add" ${state.type === 'add' ? 'selected' : ''}>Tambah (+)</option>
+              <option value="sub" ${state.type === 'sub' ? 'selected' : ''}>Kurang (−)</option>
+              ${!isPhaseB ? `<option value="mul" ${state.type === 'mul' ? 'selected' : ''}>Kali (×)</option>` : ''}
             </select>
           </div>
           <div class="pg-ctrl">
-            <label for="pg-start">Bilangan Awal: <strong class="tabular-nums">${state.start}</strong></label>
+            <label for="pg-start">Awal: <strong class="tabular-nums">${state.start}</strong></label>
             <input type="range" id="pg-start" min="1" max="${isPhaseB ? 20 : 12}" step="1" value="${state.start}" />
           </div>
           <div class="pg-ctrl">
-            <label for="pg-step">${state.type === 'mul' ? 'Pengali' : 'Perubahan'}: <strong class="tabular-nums">${state.step}</strong></label>
+            <label for="pg-step">${state.type === 'mul' ? 'Pengali' : 'Beda'}: <strong class="tabular-nums">${state.step}</strong></label>
             <input type="range" id="pg-step" min="${state.type === 'mul' ? 2 : 1}" max="${state.type === 'mul' ? 4 : isPhaseB ? 10 : 8}" step="1" value="${state.step}" />
           </div>
           <div class="pg-ctrl">
-            <label for="pg-count">Jumlah Tahap: <strong class="tabular-nums">${state.count}</strong></label>
+            <label for="pg-count">Tahap: <strong class="tabular-nums">${state.count}</strong></label>
             <input type="range" id="pg-count" min="3" max="${state.type === 'mul' ? 6 : 8}" step="1" value="${state.count}" />
           </div>
         </div>
 
         ${state.mode === 'predict' ? `
           <div class="pg-predict-row">
-            <input type="number" id="pg-guess" class="big-input tabular-nums" placeholder="Prediksi balok ke-${state.count}..." ${state.revealed ? 'disabled' : ''} />
+            <input type="number" id="pg-guess" class="big-input pg-compact-input tabular-nums" placeholder="Tebak balok ke-${state.count}..." ${state.revealed ? 'disabled' : ''} />
             ${!state.revealed
-              ? `<button class="btn-primary" id="pg-check-btn">Cek Prediksi & Tampilkan 3D</button>`
-              : `<button class="btn-secondary" id="pg-retry-btn">Ubah & Coba Lagi</button>`}
+              ? `<button class="btn-primary pg-compact-btn" id="pg-check-btn">Cek Prediksi</button>`
+              : `<button class="btn-secondary pg-compact-btn" id="pg-retry-btn">Coba Lagi</button>`}
           </div>
         ` : ''}
 
         ${state.lastResult ? `
-          <div class="feedback-banner ${state.lastResult.ok ? 'is-ok' : 'is-err'}">
+          <div class="feedback-banner pg-compact-fb ${state.lastResult.ok ? 'is-ok' : 'is-err'}">
             ${state.lastResult.ok ? '✓' : '✕'} ${state.lastResult.msg}
           </div>
         ` : ''}

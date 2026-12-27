@@ -161,14 +161,6 @@ const FLOAT_CLUSTERS = [
     subImg: ISO_ASSETS.grassTuft,
     route: 'playground',
     tip: 'Klik untuk mencoba Playground Pola 3D'
-  },
-  {
-    cls: 'iso-float-br',
-    label: 'Bukit Batu',
-    img: ISO_ASSETS.rocksGrey,
-    subImg: ISO_ASSETS.dirtCorner,
-    route: 'arena',
-    tip: 'Klik untuk tantangan cepat di Arena'
   }
 ];
 
@@ -291,7 +283,7 @@ export function renderWelcomeHub({
           const activeStu = store.getActiveStudent();
           let earnedNote = '';
           if (activeStu && typeof store.addBonusXp === 'function') {
-            const gain = store.addBonusXp(5);
+            const gain = store.addBonusXp(5, 'Tebak Pola Cepat');
             if (gain > 0) {
               earnedNote = ` (+${gain} XP)`;
               onXpEarned?.(gain);

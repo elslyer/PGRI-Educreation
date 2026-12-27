@@ -52,7 +52,7 @@ export const WORLDS = [
     icon: '🏙️',
     badgeId: 'city-strategist',
     requiredIndicators: ['predictions', 'generalizing'],
-    summary: 'Pecahkan permasalahan sehari-hari di stadion, taman, dan gedung kota menggunakan pola bilangan.',
+    summary: 'Pecahkan pola sehari-hari di halte bus, simpang lampu, dan gedung kantor di kota.',
     legacyAsset: 'assets/Sofa-Angka.png',
     position: [5.2, 0.35, -4.0]
   },

@@ -16,6 +16,9 @@ import { buildTree, buildMathi, buildAvatar, animateAvatarRig } from './game/mod
 import { CameraController } from './game/camera-controller.js';
 import { PlayerController } from './game/player-controller.js';
 import { PatternForestScene, FOREST_STATIONS } from './game/pattern-forest.js';
+import { WorldGlbLoader, WORLD_GLB_CATALOG } from './game/world-glbs.js';
+import { buildWorldShowcaseEnv, attachIslandEnvAccents } from './game/world-env-props.js';
+import { BiomeWorldScene, BIOME_STATIONS, BIOME_META } from './game/biome-world.js';
 
 const _vecA = new THREE.Vector3();
 const _camGoalPos = new THREE.Vector3();
@@ -229,11 +232,25 @@ export class Mathscape3DEngine {
     this.bridgeFocusTimer = 0;
     this.gltfLoader = new GLTFLoader();
     this.charGltfCache = new Map();
+    this.activeCharGltf = null;
     this.charLoadSeq = 0;
+    this.biomeScenes = new Map();
+    this.activeBiomeId = null;
+    this.biomeAvatar = null;
+    this.biomeMathi = null;
+    this.biomeGateNotified = new Set();
     this.theme = 'light';
     this.welcomePreview = false;
+    this.welcomeWorldId = 1;
+    this.welcomeUserInteracted = false;
+    this.stageViewMode = '3p';
     this.skyTexLight = null;
     this.skyColorDark = new THREE.Color(0x0F172A);
+
+    this.isMobile = Boolean(
+      window.matchMedia?.('(pointer: coarse)').matches ||
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
+    );
 
     const probe = detectSoftwareWebGL();
     this.isSoftwareGl = probe.isSoftwareGl;
@@ -248,8 +265,8 @@ export class Mathscape3DEngine {
     this._buildPatternForest();
     this._bindEvents();
     this.setCameraMode('welcome', true);
-    this.onReady({ isSoftwareGl: this.isSoftwareGl });
     this._startLoop();
+    this.onReady({ isSoftwareGl: this.isSoftwareGl, engine: this });
   }
 
   _initScene() {
@@ -260,20 +277,23 @@ export class Mathscape3DEngine {
 
     const w = this.mountEl.clientWidth || window.innerWidth;
     const h = this.mountEl.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(44, w / h, 0.2, 220);
+    this.camera = new THREE.PerspectiveCamera(44, w / h, 0.2, 280);
     this.camera.position.set(0, 12, 24);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance'
     });
+    const autoDpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.4 : 2);
+    const useShadows = !this.isSoftwareGl && !this.isMobile;
     this.renderer.setSize(w, h);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.setPixelRatio(autoDpr);
+    this.renderer.shadowMap.enabled = useShadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.domElement.style.touchAction = 'none';
     this.mountEl.innerHTML = '';
     this.mountEl.appendChild(this.renderer.domElement);
 
@@ -286,8 +306,9 @@ export class Mathscape3DEngine {
 
     this.keyLight = new THREE.DirectionalLight(0xFFFBEB, 1.48);
     this.keyLight.position.set(16, 26, 18);
-    this.keyLight.castShadow = !this.isSoftwareGl;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.castShadow = !this.isSoftwareGl && !this.isMobile;
+    const shadowRes = this.isMobile ? 512 : 1024;
+    this.keyLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.keyLight.shadow.camera.left = -22;
     this.keyLight.shadow.camera.right = 22;
     this.keyLight.shadow.camera.top = 22;
@@ -311,13 +332,19 @@ export class Mathscape3DEngine {
     this.camCtrl = new CameraController(this.camera, this.controls);
     this.controls.addEventListener('start', () => {
       this.camCtrl.transitionActive = false;
+      if (this.mode === 'welcome') this.welcomeUserInteracted = true;
     });
 
     this.playerCtrl = new PlayerController({
       onInteract: () => {
-        if (this.mode !== 'forest') return;
-        const near = this.forestScene?.getNearestStation(this.forestAvatar.position);
-        if (near) this.onForestInteract(near.id);
+        if (this.mode === 'forest') {
+          const near = this.forestScene?.getNearestStation(this.forestAvatar.position);
+          if (near) this.onForestInteract(near.id);
+        } else if (this.mode === 'explore') {
+          const bs = this.biomeScenes.get(this.activeBiomeId);
+          const near = bs && this.biomeAvatar ? bs.getNearestStation(this.biomeAvatar.position) : null;
+          if (near) this.onForestInteract(near.id);
+        }
       }
     });
 
@@ -406,6 +433,96 @@ export class Mathscape3DEngine {
     this.avatar = buildAvatar(this.avatarVariant, this.shadowTex);
     this.avatar.position.set(WORLDS[0].position[0], WORLDS[0].position[1], WORLDS[0].position[2] + 1.5);
     this.overworldGroup.add(this.avatar);
+
+    this.worldGlbLoader = new WorldGlbLoader();
+    this.worldGlbTemplates = new Map();
+    this.questShowcaseGroup = new THREE.Group();
+    this.questShowcaseGroup.visible = false;
+    this.scene.add(this.questShowcaseGroup);
+    this.questShowcaseMeshes = new Map();
+    this.questEnvLoaded = new Set();
+    this.questEnvGroups = new Map();
+    this.activeQuestWorldId = null;
+    this._loadWorldGlbModels();
+  }
+
+  async _ensureWorldEnvShowcase(worldId) {
+    if (![2, 3, 4, 5].includes(worldId) || this.questEnvLoaded.has(worldId)) return;
+    const meta = WORLD_GLB_CATALOG[worldId];
+    const container = this.questShowcaseMeshes.get(worldId);
+    if (!meta || !container) return;
+    this.questEnvLoaded.add(worldId);
+    const envGroup = await buildWorldShowcaseEnv(worldId, meta, {
+      theme: this.theme,
+      castShadow: !this.isSoftwareGl
+    });
+    if (!envGroup || this.disposed) return;
+    container.add(envGroup);
+    this.questEnvGroups.set(worldId, envGroup);
+  }
+
+  async _loadWorldGlbModels() {
+    const ids = [2, 3, 4, 5];
+    await Promise.all(ids.map(async (id) => {
+      const meta = WORLD_GLB_CATALOG[id];
+      if (!meta) return;
+      const tpl = await this.worldGlbLoader.loadWorld(id);
+      if (!tpl || this.disposed) return;
+      this.worldGlbTemplates.set(id, tpl);
+
+      // 1. Replace procedural placeholder props on the matching overworld island
+      const island = this.islands.find((isl) => isl.userData.worldId === id);
+      if (island && !island.userData.glbEnhanced) {
+        const keep = new Set([
+          island.children[0],
+          island.userData.labelSprite,
+          island.userData.lockShield,
+          island.userData.hitProxy
+        ]);
+        [...island.children].forEach((child) => {
+          if (!keep.has(child)) island.remove(child);
+        });
+        const placed = this.worldGlbLoader.instantiate(tpl, {
+          targetFootprint: meta.islandFootprint,
+          rotY: meta.islandRotY,
+          y: 0,
+          castShadow: !this.isSoftwareGl
+        });
+        if (placed) {
+          island.add(placed.group);
+          if (island.userData.labelSprite) {
+            island.userData.labelSprite.position.y = Math.max(3.65, placed.height + 1.05);
+          }
+          island.userData.glbEnhanced = true;
+          if ([2, 3, 4, 5].includes(id)) {
+            attachIslandEnvAccents(id, island, { castShadow: !this.isSoftwareGl });
+          }
+        }
+      }
+
+      // 2. Build full-scale 3D backdrop diorama container for Quest mode
+      if (!this.questShowcaseMeshes.has(id)) {
+        const showcase = this.worldGlbLoader.instantiate(tpl, {
+          targetFootprint: meta.showcaseFootprint,
+          rotY: meta.showcaseRotY,
+          y: 0,
+          castShadow: !this.isSoftwareGl
+        });
+        if (showcase) {
+          const wrap = new THREE.Group();
+          wrap.name = `quest-showcase-wrap-${id}`;
+          wrap.visible = false;
+          wrap.add(showcase.group);
+          this.questShowcaseGroup.add(wrap);
+          this.questShowcaseMeshes.set(id, wrap);
+        }
+      }
+
+      // If the user is already inside this world's quest view, reveal the diorama right away
+      if (this.mode === 'quest' && this.activeQuestWorldId === id) {
+        this.setCameraMode('quest', false, id);
+      }
+    }));
   }
 
   _buildPlaygroundPlaza() {
@@ -455,6 +572,43 @@ export class Mathscape3DEngine {
     this.forestMathi.scale.setScalar(0.82);
     this.forestMathi.position.set(-10.8, 1.35, -1.6);
     this.forestScene.group.add(this.forestMathi);
+  }
+
+  _ensureBiomeScene(worldId) {
+    if (![2, 3, 4, 5].includes(worldId)) return null;
+    let bs = this.biomeScenes.get(worldId);
+    if (!bs) {
+      bs = new BiomeWorldScene(worldId, this.maxAniso);
+      bs.group.visible = false;
+      bs.setTheme(this.theme);
+      bs.setQuality(this.quality);
+      this.scene.add(bs.group);
+      this.biomeScenes.set(worldId, bs);
+      bs.loadAssets();
+    }
+    return bs;
+  }
+
+  _attachExploreActors(bs) {
+    if (!bs) return;
+    const prevAv = this.biomeAvatar;
+    if (prevAv && prevAv.parent) prevAv.parent.remove(prevAv);
+    if (!this.biomeAvatar) {
+      this.biomeAvatar = this.activeCharGltf
+        ? this._buildGlbActor(this.activeCharGltf, 1.72)
+        : buildAvatar(this.avatarVariant, this.shadowTex);
+    }
+    this.biomeAvatar.position.copy(bs.meta.spawn);
+    this.biomeAvatar.rotation.y = bs.meta.spawnYaw ?? (Math.PI * 0.5);
+    bs.group.add(this.biomeAvatar);
+
+    if (!this.biomeMathi) {
+      this.biomeMathi = buildMathi(this.shadowTex);
+      this.biomeMathi.scale.setScalar(0.82);
+    }
+    if (this.biomeMathi.parent) this.biomeMathi.parent.remove(this.biomeMathi);
+    this.biomeMathi.position.set(bs.meta.spawn.x + 1.5, 1.35, bs.meta.spawn.z - 1.4);
+    bs.group.add(this.biomeMathi);
   }
 
   async _enhanceWorld1IslandWithKit() {
@@ -595,9 +749,25 @@ export class Mathscape3DEngine {
         this.rimLight.intensity = 0.58;
       }
     }
-    if (this.scene.fog && (this.mode === 'forest' || this.mode === 'welcome')) {
+    if (this.scene.fog && this.mode === 'forest') {
       this.scene.fog.color.setHex(this.theme === 'dark' ? 0x162238 : 0xD9F9E6);
+    } else if (this.scene.fog && this.mode === 'welcome') {
+      const wMeta = this.welcomeWorldId >= 2 ? BIOME_META[this.welcomeWorldId] : null;
+      this.scene.fog.color.setHex(wMeta ? (this.theme === 'dark' ? wMeta.darkFog : wMeta.lightFog) : (this.theme === 'dark' ? 0x162238 : 0xD9F9E6));
+    } else if (this.scene.fog && this.mode === 'quest' && this.questShowcaseGroup?.visible) {
+      const meta = WORLD_GLB_CATALOG[this.activeQuestWorldId];
+      if (meta) this.scene.fog.color.setHex(this.theme === 'dark' ? meta.darkFog : meta.lightFog);
+    } else if (this.scene.fog && this.mode === 'explore') {
+      const meta = BIOME_META[this.activeBiomeId];
+      if (meta) this.scene.fog.color.setHex(this.theme === 'dark' ? meta.darkFog : meta.lightFog);
     }
+    this.questEnvGroups?.forEach((envGroup) => {
+      const { groundMat, groundColors } = envGroup.userData || {};
+      if (groundMat && groundColors) {
+        groundMat.color.setHex(this.theme === 'dark' ? groundColors.dark : groundColors.light);
+      }
+    });
+    this.biomeScenes?.forEach((bs) => bs.setTheme(this.theme));
     this.forestScene?.setTheme?.(this.theme);
   }
 
@@ -709,6 +879,7 @@ export class Mathscape3DEngine {
 
     loadP.then((gltf) => {
       if (this.disposed || seq !== this.charLoadSeq) return;
+      this.activeCharGltf = gltf;
       const prevPos = this.avatar.position.clone();
       const prevRot = this.avatar.rotation.y;
       this.overworldGroup.remove(this.avatar);
@@ -724,6 +895,17 @@ export class Mathscape3DEngine {
       this.forestAvatar.position.copy(prevFPos);
       this.forestAvatar.rotation.y = prevFRot;
       this.forestScene.group.add(this.forestAvatar);
+
+      if (this.biomeAvatar) {
+        const parent = this.biomeAvatar.parent;
+        const bPos = this.biomeAvatar.position.clone();
+        const bRot = this.biomeAvatar.rotation.y;
+        parent?.remove(this.biomeAvatar);
+        this.biomeAvatar = this._buildGlbActor(gltf, 1.72);
+        this.biomeAvatar.position.copy(bPos);
+        this.biomeAvatar.rotation.y = bRot;
+        parent?.add(this.biomeAvatar);
+      }
     }).catch(() => {
       // Tetap gunakan avatar prosedural bila .glb gagal dimuat
     });
@@ -738,7 +920,7 @@ export class Mathscape3DEngine {
   }
 
   triggerJump() {
-    if (this.mode === 'forest' && !this.playerCtrl.locked && this.playerCtrl.yOffset <= 0.02) {
+    if ((this.mode === 'forest' || this.mode === 'explore') && !this.playerCtrl.locked && this.playerCtrl.yOffset <= 0.02) {
       this.playerCtrl.velocityY = 7.4;
     }
   }
@@ -749,7 +931,8 @@ export class Mathscape3DEngine {
   }
 
   focusForestStation(stationId) {
-    const st = FOREST_STATIONS.find((s) => s.id === stationId);
+    const stations = this.mode === 'explore' ? (BIOME_STATIONS[this.activeBiomeId] || []) : FOREST_STATIONS;
+    const st = stations.find((s) => s.id === stationId);
     if (!st) return;
     this.camCtrl.focusOn(st.camPos, st.camLook);
   }
@@ -759,6 +942,21 @@ export class Mathscape3DEngine {
   }
 
   markForestStationSolved(stationId) {
+    if (this.mode === 'explore') {
+      const bs = this.biomeScenes.get(this.activeBiomeId);
+      if (!bs) return false;
+      const unlockedGate = bs.markStationSolved(stationId);
+      this.celebrate();
+      if (unlockedGate) {
+        this.bridgeFocusTimer = 3.0;
+        const gOff = bs.meta.gateUnlockCamOffset;
+        const focusCam = gOff
+          ? new THREE.Vector3(bs.meta.gatePos.x + gOff.x, gOff.y, bs.meta.gatePos.z + gOff.z)
+          : new THREE.Vector3(10.0, 6.2, 12.2);
+        this.camCtrl.focusOn(focusCam, new THREE.Vector3(bs.meta.gatePos.x, 1.8, bs.meta.gatePos.z));
+      }
+      return unlockedGate;
+    }
     const unlockedBridge = this.forestScene.markStationSolved(stationId);
     this.celebrate();
     if (unlockedBridge) {
@@ -769,6 +967,16 @@ export class Mathscape3DEngine {
   }
 
   getForestProgress() {
+    if (this.mode === 'explore') {
+      const bs = this.biomeScenes.get(this.activeBiomeId);
+      if (!bs) return { solved: {}, count: 0, total: 3, bridgeUnlocked: false };
+      return {
+        solved: { ...bs.solved },
+        count: bs.getSolvedCount(),
+        total: bs.stations.length,
+        bridgeUnlocked: bs.bridgeUnlocked
+      };
+    }
     return {
       solved: { ...this.forestScene.solved },
       count: this.forestScene.getSolvedCount(),
@@ -811,18 +1019,38 @@ export class Mathscape3DEngine {
     }, 2200);
   }
 
+  setCameraViewMode(nextMode) {
+    const mode = nextMode === '1p' ? '1p' : '3p';
+    this.stageViewMode = mode;
+    const facing = this.playerCtrl?.facingYaw ?? (Math.PI * 0.5);
+    this.camCtrl?.setViewMode(mode, facing);
+    const activeAv = this.mode === 'explore' ? this.biomeAvatar : this.forestAvatar;
+    if (activeAv) activeAv.visible = mode !== '1p';
+    return mode;
+  }
+
+  getCameraViewMode() {
+    return this.stageViewMode;
+  }
+
+  zoomStageBy(delta) {
+    if (this.mode === 'forest' || this.mode === 'explore') {
+      this.camCtrl?.zoomBy(delta);
+    }
+  }
+
+  resetStageCamera() {
+    this.camCtrl?.resetOrbit(this.playerCtrl?.facingYaw ?? (Math.PI * 0.5));
+  }
+
   setWelcomePreview(active) {
     this.welcomePreview = Boolean(active);
     if (this.mode === 'welcome') {
-      this.controls.enableRotate = this.welcomePreview;
-      this.controls.enableZoom = this.welcomePreview;
-      this.controls.enablePan = this.welcomePreview;
+      this.controls.enableRotate = true;
+      this.controls.enableZoom = true;
+      this.controls.enablePan = true;
       if (this.welcomePreview) {
-        this.camCtrl.setTarget(
-          new THREE.Vector3(-3.5, 11.2, 22.0),
-          new THREE.Vector3(-1.5, 0.8, 0.2),
-          false
-        );
+        this.welcomeUserInteracted = true;
       }
     }
   }
@@ -830,22 +1058,81 @@ export class Mathscape3DEngine {
   setCameraMode(mode, instant = false, worldId = null) {
     this.mode = mode;
     const isForest = mode === 'forest';
+    const isExplore = mode === 'explore' && [2, 3, 4, 5].includes(worldId);
     const isWelcome = mode === 'welcome';
-    const showForest = isForest || isWelcome;
-    this.overworldGroup.visible = !showForest && mode !== 'playground' && mode !== 'arena';
+    if (isWelcome && [1, 2, 3, 4, 5].includes(worldId)) {
+      this.welcomeWorldId = worldId;
+    }
+    const welcomeBiomeId = isWelcome && [2, 3, 4, 5].includes(this.welcomeWorldId) ? this.welcomeWorldId : null;
+    this.activeQuestWorldId = mode === 'quest' ? (worldId || 1) : null;
+    this.activeBiomeId = isExplore ? worldId : null;
+    const showForest = isForest || (isWelcome && !welcomeBiomeId);
+    const showShowcase = Boolean(
+      mode === 'quest' &&
+      this.activeQuestWorldId >= 2 &&
+      this.questShowcaseMeshes?.has(this.activeQuestWorldId)
+    );
+    if (this.questShowcaseGroup) {
+      this.questShowcaseGroup.visible = showShowcase;
+      this.questShowcaseMeshes.forEach((mesh, id) => {
+        mesh.visible = showShowcase && id === this.activeQuestWorldId;
+      });
+    }
+    if (welcomeBiomeId) {
+      this._ensureBiomeScene(welcomeBiomeId);
+    }
+    this.biomeScenes?.forEach((bs, id) => {
+      bs.group.visible = (isExplore && id === worldId) || (Boolean(welcomeBiomeId) && id === welcomeBiomeId);
+    });
+    this.overworldGroup.visible = !showForest && !isExplore && !welcomeBiomeId && !showShowcase && mode !== 'playground' && mode !== 'arena';
     this.plazaGroup.visible = mode === 'playground' || mode === 'arena';
     this.forestScene.group.visible = showForest;
-    this.clouds.forEach((c) => { c.visible = !showForest; });
-    this.playerCtrl.enabled = isForest;
+    this.clouds.forEach((c) => { c.visible = !showForest && !isExplore && !welcomeBiomeId; });
+    this.playerCtrl.enabled = isForest || isExplore;
     this.playerCtrl.clearInputs();
     this.camCtrl.clearFocus();
+    this.lastNearStationId = null;
 
-    if (!isWelcome) this.welcomePreview = false;
+    if (!isWelcome) {
+      this.welcomePreview = false;
+      this.welcomeUserInteracted = false;
+    }
 
     if (isWelcome) {
-      this.controls.enableRotate = this.welcomePreview;
-      this.controls.enableZoom = this.welcomePreview;
-      this.controls.enablePan = this.welcomePreview;
+      // Allow direct drag-rotate, zoom, and pan on Main Room even without clicking "Lihat Secara 3D"
+      this.controls.enableRotate = true;
+      this.controls.enableZoom = true;
+      this.controls.enablePan = true;
+      this.welcomeUserInteracted = false;
+      if (this.camera && this.camera.fov !== 44) {
+        this.camera.fov = 44;
+        this.camera.updateProjectionMatrix();
+      }
+      if (this.forestAvatar) this.forestAvatar.visible = true;
+      if (this.biomeAvatar) this.biomeAvatar.visible = true;
+
+      if (welcomeBiomeId) {
+        const bs = this._ensureBiomeScene(welcomeBiomeId);
+        if (bs) {
+          bs.group.visible = true;
+          this._attachExploreActors(bs);
+          this.scene.fog = new THREE.Fog(
+            this.theme === 'dark' ? bs.meta.darkFog : bs.meta.lightFog,
+            bs.meta.fogNear ?? 34,
+            bs.meta.fogFar ?? 110
+          );
+          if (welcomeBiomeId === 5) {
+            _camGoalPos.set(-6.0, 12.2, 26.5);
+            _camGoalLook.set(0.0, 3.2, -3.5);
+          } else {
+            _camGoalPos.set(-3.5, 11.2, 21.8);
+            _camGoalLook.set(0.0, 1.0, 0.0);
+          }
+          this.camCtrl.setTarget(_camGoalPos, _camGoalLook, instant);
+          return;
+        }
+      }
+
       this.scene.fog = new THREE.Fog(this.theme === 'dark' ? 0x162238 : 0xD9F9E6, 34, 102);
       this.forestScene?.setTheme?.(this.theme);
       _camGoalPos.set(-4.5, 10.6, 22.8);
@@ -858,6 +1145,10 @@ export class Mathscape3DEngine {
       this.controls.enableRotate = false;
       this.controls.enableZoom = false;
       this.controls.enablePan = false;
+      this.camCtrl.followOffset.set(0, 7.6, 11.4);
+      this.camCtrl.resetOrbit(this.playerCtrl?.facingYaw ?? (Math.PI * 0.5));
+      this.camCtrl.setViewMode(this.stageViewMode, this.playerCtrl?.facingYaw ?? (Math.PI * 0.5));
+      if (this.forestAvatar) this.forestAvatar.visible = this.stageViewMode !== '1p';
       this.scene.fog = new THREE.Fog(this.theme === 'dark' ? 0x162238 : 0xDCFCE7, 28, 86);
       this.forestScene?.setTheme?.(this.theme);
       const p = this.forestAvatar.position;
@@ -869,9 +1160,57 @@ export class Mathscape3DEngine {
       return;
     }
 
+    if (isExplore) {
+      const bs = this._ensureBiomeScene(worldId);
+      if (!bs) return;
+      bs.group.visible = true;
+      this._attachExploreActors(bs);
+      this.controls.enableRotate = false;
+      this.controls.enableZoom = false;
+      this.controls.enablePan = false;
+      const fOff = bs.meta.followOffset || new THREE.Vector3(0, 7.6, 11.4);
+      this.camCtrl.followOffset.copy(fOff);
+      const startYaw = bs.meta.spawnYaw ?? (Math.PI * 0.5);
+      this.playerCtrl.facingYaw = startYaw;
+      this.camCtrl.resetOrbit(startYaw);
+      this.camCtrl.setViewMode(this.stageViewMode, startYaw);
+      if (this.biomeAvatar) this.biomeAvatar.visible = this.stageViewMode !== '1p';
+      this.scene.fog = new THREE.Fog(
+        this.theme === 'dark' ? bs.meta.darkFog : bs.meta.lightFog,
+        bs.meta.fogNear ?? 30,
+        bs.meta.fogFar ?? 92
+      );
+      const p = this.biomeAvatar.position;
+      this.camCtrl.setTarget(
+        new THREE.Vector3(p.x + fOff.x, p.y + fOff.y, p.z + fOff.z),
+        new THREE.Vector3(p.x, p.y + 1.0, p.z),
+        instant
+      );
+      return;
+    }
+
+    if (this.camera && this.camera.fov !== 44) {
+      this.camera.fov = 44;
+      this.camera.updateProjectionMatrix();
+    }
     this.controls.enableRotate = true;
     this.controls.enableZoom = true;
     this.controls.enablePan = true;
+
+    if (showShowcase) {
+      const meta = WORLD_GLB_CATALOG[this.activeQuestWorldId];
+      this.scene.fog = new THREE.Fog(
+        this.theme === 'dark' ? meta.darkFog : meta.lightFog,
+        44,
+        128
+      );
+      this._ensureWorldEnvShowcase(this.activeQuestWorldId);
+      _camGoalPos.set(19, 15.5, 26);
+      _camGoalLook.set(0, 2.2, 0);
+      this.camCtrl.setTarget(_camGoalPos, _camGoalLook, instant);
+      return;
+    }
+
     this.scene.fog = new THREE.Fog(this.theme === 'dark' ? 0x1E293B : 0xDCEEFF, 28, 95);
 
     if (mode === 'world') {
@@ -892,6 +1231,7 @@ export class Mathscape3DEngine {
   setQuality(level) {
     this.quality = level;
     if (!this.renderer) return;
+    this.biomeScenes?.forEach((bs) => bs.setQuality(level));
     if (this.isSoftwareGl) {
       this.renderer.setPixelRatio(1);
       this.renderer.shadowMap.enabled = false;
@@ -903,12 +1243,17 @@ export class Mathscape3DEngine {
       this.renderer.shadowMap.enabled = false;
       this.forestScene?.setQuality?.(level);
     } else if (level === 'medium') {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.25 : 1.35));
+      this.renderer.shadowMap.enabled = !this.isMobile;
+      this.forestScene?.setQuality?.(level);
+    } else if (level === 'high') {
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.6 : 2));
       this.renderer.shadowMap.enabled = true;
       this.forestScene?.setQuality?.(level);
     } else {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      this.renderer.shadowMap.enabled = true;
+      // 'auto'
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.4 : 2));
+      this.renderer.shadowMap.enabled = !this.isMobile;
       this.forestScene?.setQuality?.(level);
     }
   }
@@ -918,14 +1263,42 @@ export class Mathscape3DEngine {
       if (this.disposed) return;
       const w = this.mountEl.clientWidth || window.innerWidth;
       const h = this.mountEl.clientHeight || window.innerHeight;
+      if (w < 10 || h < 10) return;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
     };
+    this._onOrientationChange = () => {
+      window.setTimeout(() => this._onResize(), 120);
+      window.setTimeout(() => this._onResize(), 320);
+    };
     window.addEventListener('resize', this._onResize);
+    window.addEventListener('orientationchange', this._onOrientationChange);
+    window.visualViewport?.addEventListener('resize', this._onResize);
 
     let lastMove = 0;
+    const activePointers = new Map();
+    let draggingCam = false;
+    let wasPinching = false;
+    let dragLastX = 0;
+    let dragLastY = 0;
+    let downX = 0;
+    let downY = 0;
+    let pinchDist = null;
+
     this._onPointerMove = (e) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if ((this.mode === 'forest' || this.mode === 'explore') && activePointers.size === 1 && draggingCam && !wasPinching && !this.playerCtrl.locked) {
+        const dx = e.clientX - dragLastX;
+        const dy = e.clientY - dragLastY;
+        dragLastX = e.clientX;
+        dragLastY = e.clientY;
+        this.camCtrl.rotateBy(dx, dy);
+        return;
+      }
+      if (activePointers.size >= 2 || e.pointerType === 'touch') return;
       if (this.mode !== 'world') return;
       const now = performance.now();
       if (now - lastMove < 50) return;
@@ -939,11 +1312,34 @@ export class Mathscape3DEngine {
       this.renderer.domElement.style.cursor = this.hoverWorldId ? 'pointer' : 'grab';
     };
 
-    let downX = 0;
-    let downY = 0;
-    this._onPointerDown = (e) => { downX = e.clientX; downY = e.clientY; };
+    this._onPointerDown = (e) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size >= 2) {
+        draggingCam = false;
+        wasPinching = true;
+        return;
+      }
+      wasPinching = false;
+      downX = e.clientX;
+      downY = e.clientY;
+      dragLastX = e.clientX;
+      dragLastY = e.clientY;
+      if ((this.mode === 'forest' || this.mode === 'explore') && !this.playerCtrl.locked) {
+        draggingCam = true;
+      }
+    };
+
     this._onPointerUp = (e) => {
-      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) return;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size > 0) {
+        draggingCam = false;
+        return;
+      }
+      const skipTap = wasPinching;
+      draggingCam = false;
+      wasPinching = false;
+      const tapThreshold = e.pointerType === 'touch' ? 10 : 7;
+      if (skipTap || Math.hypot(e.clientX - downX, e.clientY - downY) > tapThreshold) return;
       const rect = this.renderer.domElement.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -956,20 +1352,73 @@ export class Mathscape3DEngine {
         const groundHits = this.raycaster.intersectObject(this.forestScene.groundMesh, false);
         if (groundHits.length > 0) {
           const pt = groundHits[0].point;
-          // If tapped close to a station and player is nearby, open it immediately!
-          const tappedStation = FOREST_STATIONS.find((s) => Math.hypot(pt.x - s.pos.x, pt.z - s.pos.z) < 2.8);
-          if (tappedStation && Math.hypot(this.forestAvatar.position.x - tappedStation.pos.x, this.forestAvatar.position.z - tappedStation.pos.z) <= tappedStation.radius + 1.1) {
+          const tappedStation = FOREST_STATIONS.find((s) => Math.hypot(pt.x - s.pos.x, pt.z - s.pos.z) < 3.1);
+          if (tappedStation && Math.hypot(this.forestAvatar.position.x - tappedStation.pos.x, this.forestAvatar.position.z - tappedStation.pos.z) <= tappedStation.radius + 1.4) {
             this.onForestInteract(tappedStation.id);
           } else {
             this.playerCtrl.setTapTarget(pt);
           }
         }
+      } else if (this.mode === 'explore' && !this.playerCtrl.locked) {
+        const bs = this.biomeScenes.get(this.activeBiomeId);
+        if (bs && this.biomeAvatar) {
+          const groundHits = this.raycaster.intersectObject(bs.groundMesh, false);
+          if (groundHits.length > 0) {
+            const pt = groundHits[0].point;
+            const tappedStation = bs.stations.find((s) => Math.hypot(pt.x - s.pos.x, pt.z - s.pos.z) < 3.1);
+            if (tappedStation && Math.hypot(this.biomeAvatar.position.x - tappedStation.pos.x, this.biomeAvatar.position.z - tappedStation.pos.z) <= tappedStation.radius + 1.4) {
+              this.onForestInteract(tappedStation.id);
+            } else {
+              this.playerCtrl.setTapTarget(pt);
+            }
+          }
+        }
       }
+    };
+
+    this._onWheel = (e) => {
+      if ((this.mode === 'forest' || this.mode === 'explore') && !this.playerCtrl.locked) {
+        e.preventDefault();
+        this.camCtrl.zoomBy(e.deltaY > 0 ? 1 : -1);
+      }
+    };
+
+    this._onTouchStart = (e) => {
+      if (e.touches.length === 2 && (this.mode === 'forest' || this.mode === 'explore')) {
+        wasPinching = true;
+        draggingCam = false;
+        pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    };
+    this._onTouchMove = (e) => {
+      if (e.touches.length === 2 && pinchDist && (this.mode === 'forest' || this.mode === 'explore')) {
+        e.preventDefault();
+        const nextDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const diff = pinchDist - nextDist;
+        if (Math.abs(diff) > 5) {
+          this.camCtrl.zoomBy(diff * 0.022);
+          pinchDist = nextDist;
+        }
+      }
+    };
+    this._onTouchEnd = (e) => {
+      if (e.touches.length < 2) pinchDist = null;
     };
 
     this.renderer.domElement.addEventListener('pointermove', this._onPointerMove);
     this.renderer.domElement.addEventListener('pointerdown', this._onPointerDown);
     this.renderer.domElement.addEventListener('pointerup', this._onPointerUp);
+    this.renderer.domElement.addEventListener('pointercancel', this._onPointerUp);
+    this.renderer.domElement.addEventListener('wheel', this._onWheel, { passive: false });
+    this.renderer.domElement.addEventListener('touchstart', this._onTouchStart, { passive: true });
+    this.renderer.domElement.addEventListener('touchmove', this._onTouchMove, { passive: false });
+    this.renderer.domElement.addEventListener('touchend', this._onTouchEnd, { passive: true });
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.onWebGLUnavailable();
@@ -1004,43 +1453,75 @@ export class Mathscape3DEngine {
       this.elapsed += dt;
 
       if (this.mode === 'welcome') {
-        if (!this.welcomePreview) {
-          const ang = this.reducedMotion ? -0.22 : Math.sin(this.elapsed * 0.14) * 0.48 - 0.12;
-          this.camera.position.x = -1.5 + Math.sin(ang) * 23.0;
-          this.camera.position.z = 0.2 + Math.cos(ang) * 22.2;
-          this.camera.position.y = 10.2 + (this.reducedMotion ? 0 : Math.sin(this.elapsed * 0.28) * 0.65);
-          this.controls.target.set(-1.5, 0.85, 0.2);
+        const welcomeBiomeId = [2, 3, 4, 5].includes(this.welcomeWorldId) ? this.welcomeWorldId : null;
+        if (!this.welcomePreview && !this.welcomeUserInteracted) {
+          if (welcomeBiomeId === 5) {
+            const ang = this.reducedMotion ? -0.18 : Math.sin(this.elapsed * 0.12) * 0.42;
+            this.camera.position.x = Math.sin(ang) * 26.5;
+            this.camera.position.z = Math.cos(ang) * 25.5;
+            this.camera.position.y = 11.4 + (this.reducedMotion ? 0 : Math.sin(this.elapsed * 0.24) * 0.65);
+            this.controls.target.set(0, 3.0, -3.5);
+          } else {
+            const ang = this.reducedMotion ? -0.22 : Math.sin(this.elapsed * 0.14) * 0.48 - 0.12;
+            const cx = welcomeBiomeId ? 0 : -1.5;
+            this.camera.position.x = cx + Math.sin(ang) * 23.0;
+            this.camera.position.z = 0.2 + Math.cos(ang) * 22.2;
+            this.camera.position.y = 10.2 + (this.reducedMotion ? 0 : Math.sin(this.elapsed * 0.28) * 0.65);
+            this.controls.target.set(cx, 0.85, 0.2);
+          }
         } else {
           this.camCtrl.updateTransition(dt);
         }
 
-        // Keep live Forest Map animated on the welcome screen (river, lily pads, gate, fireflies, avatar, MATHI)
-        this._updateAvatarAnim(this.forestAvatar, {
-          state: 'idle',
-          speedRatio: 0,
-          yOffset: 0,
-          elapsed: this.elapsed,
-          dt
-        });
-        this.forestMathi.position.set(
-          -10.6 + Math.sin(this.elapsed * 0.8) * 0.25,
-          1.45 + Math.sin(this.elapsed * 2.3) * 0.18,
-          -1.5 + Math.cos(this.elapsed * 0.6) * 0.2
-        );
-        this.forestMathi.lookAt(this.forestAvatar.position.x, 1.2, this.forestAvatar.position.z);
-        this.forestMathi.userData.wingL.rotation.z = 0.35 + Math.sin(this.elapsed * 5.2) * 0.18;
-        this.forestMathi.userData.wingR.rotation.z = -0.35 - Math.sin(this.elapsed * 5.2) * 0.18;
-        this.forestMathi.userData.halo.rotation.z += dt * 1.1;
-        this.forestScene.update(dt, this.elapsed, this.forestAvatar.position);
+        if (welcomeBiomeId) {
+          const bs = this.biomeScenes.get(welcomeBiomeId);
+          if (bs && this.biomeAvatar && this.biomeMathi) {
+            this._updateAvatarAnim(this.biomeAvatar, { state: 'idle', speedRatio: 0, yOffset: 0, elapsed: this.elapsed, dt });
+            this.biomeMathi.position.set(
+              this.biomeAvatar.position.x + 1.5 + Math.sin(this.elapsed * 0.8) * 0.22,
+              1.45 + Math.sin(this.elapsed * 2.3) * 0.18,
+              this.biomeAvatar.position.z - 1.4 + Math.cos(this.elapsed * 0.6) * 0.18
+            );
+            this.biomeMathi.lookAt(this.biomeAvatar.position.x, 1.2, this.biomeAvatar.position.z);
+            this.biomeMathi.userData.wingL.rotation.z = 0.35 + Math.sin(this.elapsed * 5.2) * 0.18;
+            this.biomeMathi.userData.wingR.rotation.z = -0.35 - Math.sin(this.elapsed * 5.2) * 0.18;
+            this.biomeMathi.userData.halo.rotation.z += dt * 1.1;
+            bs.update(dt, this.elapsed, this.biomeAvatar.position);
+          }
+        } else {
+          // Keep live Forest Map animated on the welcome screen
+          this._updateAvatarAnim(this.forestAvatar, {
+            state: 'idle',
+            speedRatio: 0,
+            yOffset: 0,
+            elapsed: this.elapsed,
+            dt
+          });
+          this.forestMathi.position.set(
+            -10.6 + Math.sin(this.elapsed * 0.8) * 0.25,
+            1.45 + Math.sin(this.elapsed * 2.3) * 0.18,
+            -1.5 + Math.cos(this.elapsed * 0.6) * 0.2
+          );
+          this.forestMathi.lookAt(this.forestAvatar.position.x, 1.2, this.forestAvatar.position.z);
+          this.forestMathi.userData.wingL.rotation.z = 0.35 + Math.sin(this.elapsed * 5.2) * 0.18;
+          this.forestMathi.userData.wingR.rotation.z = -0.35 - Math.sin(this.elapsed * 5.2) * 0.18;
+          this.forestMathi.userData.halo.rotation.z += dt * 1.1;
+          this.forestScene.update(dt, this.elapsed, this.forestAvatar.position);
+        }
       } else if (this.mode === 'forest') {
         if (this.bridgeFocusTimer > 0) {
           this.bridgeFocusTimer -= dt;
           if (this.bridgeFocusTimer <= 0) this.camCtrl.clearFocus();
         }
+        const moveYaw = this.camCtrl.viewMode === '1p'
+          ? this.camCtrl.fpYaw
+          : (Math.abs(this.camCtrl.yawOffset) > 0.05 ? this.camCtrl.yawOffset + Math.PI : null);
         const move = this.playerCtrl.update(this.forestAvatar.position, dt, {
           colliders: this.forestScene.colliders,
-          bridgeUnlocked: this.forestScene.bridgeUnlocked
+          bridgeUnlocked: this.forestScene.bridgeUnlocked,
+          cameraYaw: moveYaw
         });
+        this.forestAvatar.visible = this.camCtrl.viewMode !== '1p';
         this.forestAvatar.rotation.y = move.facingYaw;
         this._updateAvatarAnim(this.forestAvatar, {
           state: this.avatarState,
@@ -1050,7 +1531,6 @@ export class Mathscape3DEngine {
           dt
         });
 
-        // MATHI flies gently beside player toward next unsolved objective
         const objPos = this.forestScene.getNearestObjectiveWorldPos();
         _vecA.set(
           this.forestAvatar.position.x + Math.sign(objPos.x - this.forestAvatar.position.x) * 1.4,
@@ -1074,9 +1554,68 @@ export class Mathscape3DEngine {
           this.onForestGate();
         }
 
-        this.camCtrl.updateFollow(this.forestAvatar.position, dt, move.speedRatio, move.facingYaw, this.reducedMotion);
+        this.camCtrl.updateFollow(this.forestAvatar.position, dt, move.speedRatio, move.facingYaw, this.reducedMotion, move.yOffset);
+      } else if (this.mode === 'explore') {
+        const bs = this.biomeScenes.get(this.activeBiomeId);
+        if (bs && this.biomeAvatar && this.biomeMathi) {
+          if (this.bridgeFocusTimer > 0) {
+            this.bridgeFocusTimer -= dt;
+            if (this.bridgeFocusTimer <= 0) this.camCtrl.clearFocus();
+          }
+          const moveYaw = this.camCtrl.viewMode === '1p'
+            ? this.camCtrl.fpYaw
+            : (Math.abs(this.camCtrl.yawOffset) > 0.05 ? this.camCtrl.yawOffset + Math.PI : null);
+          const move = this.playerCtrl.update(this.biomeAvatar.position, dt, {
+            bounds: bs.meta.bounds || { minX: -17.5, maxX: 17.5, minZ: -11.5, maxZ: 11.5 },
+            colliders: bs.colliders,
+            bridgeUnlocked: true,
+            riverRange: { minX: 999, maxX: 999, bridgeMinZ: -1, bridgeMaxZ: 1 },
+            cameraYaw: moveYaw
+          });
+          this.biomeAvatar.visible = this.camCtrl.viewMode !== '1p';
+          this.biomeAvatar.rotation.y = move.facingYaw;
+          this._updateAvatarAnim(this.biomeAvatar, {
+            state: this.avatarState,
+            speedRatio: move.speedRatio,
+            yOffset: move.yOffset,
+            elapsed: this.elapsed,
+            dt
+          });
+
+          const objPos = bs.getNearestObjectiveWorldPos();
+          _vecA.set(
+            this.biomeAvatar.position.x + Math.sign(objPos.x - this.biomeAvatar.position.x) * 1.4,
+            1.35 + Math.sin(this.elapsed * 2.5) * 0.18,
+            this.biomeAvatar.position.z - 1.5
+          );
+          this.biomeMathi.position.lerp(_vecA, Math.min(1, dt * 3.0));
+          this.biomeMathi.lookAt(this.biomeAvatar.position.x, 1.2, this.biomeAvatar.position.z);
+          this.biomeMathi.userData.wingL.rotation.z = 0.35 + Math.sin(this.elapsed * 5.2) * 0.18;
+          this.biomeMathi.userData.wingR.rotation.z = -0.35 - Math.sin(this.elapsed * 5.2) * 0.18;
+          this.biomeMathi.userData.halo.rotation.z += dt * 1.1;
+
+          const { nearestStation, enteredGate } = bs.update(dt, this.elapsed, this.biomeAvatar.position);
+          const nearId = nearestStation?.id || null;
+          if (nearId !== this.lastNearStationId) {
+            this.lastNearStationId = nearId;
+            this.onForestProximity(nearestStation);
+          }
+          if (enteredGate && !this.biomeGateNotified.has(this.activeBiomeId)) {
+            this.biomeGateNotified.add(this.activeBiomeId);
+            this.onForestGate();
+          }
+
+          this.camCtrl.updateFollow(this.biomeAvatar.position, dt, move.speedRatio, move.facingYaw, this.reducedMotion, move.yOffset);
+        }
       } else {
         this.camCtrl.updateTransition(dt);
+      }
+
+      if (this.overworldGroup.visible || this.questShowcaseGroup?.visible) {
+        this.clouds.forEach((cl) => {
+          cl.position.x += cl.userData.speed * dt;
+          if (cl.position.x > 36) cl.position.x = -36;
+        });
       }
 
       if (this.overworldGroup.visible) {
@@ -1089,11 +1628,6 @@ export class Mathscape3DEngine {
             crystal.rotation.y += dt * 1.2;
             crystal.position.y = 2.75 + Math.sin(this.elapsed * 2.2) * 0.2;
           }
-        });
-
-        this.clouds.forEach((cl) => {
-          cl.position.x += cl.userData.speed * dt;
-          if (cl.position.x > 36) cl.position.x = -36;
         });
 
         if (this.mathi) {
@@ -1147,13 +1681,21 @@ export class Mathscape3DEngine {
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
     window.removeEventListener('resize', this._onResize);
+    window.removeEventListener('orientationchange', this._onOrientationChange);
+    window.visualViewport?.removeEventListener('resize', this._onResize);
     if (this.renderer?.domElement) {
       this.renderer.domElement.removeEventListener('pointermove', this._onPointerMove);
       this.renderer.domElement.removeEventListener('pointerdown', this._onPointerDown);
       this.renderer.domElement.removeEventListener('pointerup', this._onPointerUp);
+      this.renderer.domElement.removeEventListener('pointercancel', this._onPointerUp);
+      this.renderer.domElement.removeEventListener('wheel', this._onWheel);
+      this.renderer.domElement.removeEventListener('touchstart', this._onTouchStart);
+      this.renderer.domElement.removeEventListener('touchmove', this._onTouchMove);
+      this.renderer.domElement.removeEventListener('touchend', this._onTouchEnd);
     }
     this.playerCtrl?.dispose();
     this.forestScene?.dispose();
+    this.biomeScenes?.forEach((bs) => bs.dispose());
     this.controls?.dispose();
     this.renderer?.dispose();
   }

@@ -149,6 +149,8 @@ function makeStudent({ name, avatar = 'brown', phase = 'B' }) {
     createdAt: now,
     lastActiveAt: now,
     xp: 0,
+    expHistory: [], // [{ id, amount, reason, worldId, createdAt }]
+    lastWorldId: 1,
     stars: 0,
     streakDays: 1,
     lastStudyDate: todayKey(),
@@ -172,8 +174,27 @@ function safeParse(raw) {
   }
 }
 
+const _memStorage = new Map();
+
+function safeGetStorage(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return _memStorage.has(key) ? _memStorage.get(key) : null;
+  }
+}
+
+function safeSetStorage(key, value) {
+  _memStorage.set(key, String(value));
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {
+    // Fallback to in-memory storage when localStorage is blocked
+  }
+}
+
 function loadAndMigrate() {
-  const existing = safeParse(localStorage.getItem(STORAGE_KEY_V2));
+  const existing = safeParse(safeGetStorage(STORAGE_KEY_V2));
   if (existing && existing.version === 2 && Array.isArray(existing.students)) {
     return {
       ...makeDefaultRoot(),
@@ -184,8 +205,8 @@ function loadAndMigrate() {
   }
 
   const root = makeDefaultRoot();
-  const legacyName = localStorage.getItem(LEGACY_NAME_KEY);
-  const legacyProgress = safeParse(localStorage.getItem(LEGACY_PROGRESS_KEY));
+  const legacyName = safeGetStorage(LEGACY_NAME_KEY);
+  const legacyProgress = safeParse(safeGetStorage(LEGACY_PROGRESS_KEY));
 
   // Migrasi aman tanpa menghapus kunci lama
   if (legacyName || (legacyProgress && (Object.keys(legacyProgress.completed || {}).length > 0 || (legacyProgress.badges || []).length > 0))) {
@@ -231,7 +252,7 @@ function loadAndMigrate() {
     root.students.push(stu);
     root.activeStudentId = stu.id;
     root.migratedFromLegacy = true;
-    localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(root));
+    safeSetStorage(STORAGE_KEY_V2, JSON.stringify(root));
   }
 
   return root;
@@ -256,11 +277,7 @@ class MathscapeStore {
   }
 
   save() {
-    try {
-      localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(this.data));
-    } catch (e) {
-      console.warn('Gagal menyimpan progres lokal:', e);
-    }
+    safeSetStorage(STORAGE_KEY_V2, JSON.stringify(this.data));
   }
 
   getPreferences() {
@@ -301,14 +318,14 @@ class MathscapeStore {
       existing.phase = phase === 'C' ? 'C' : 'B';
       this._touchStreak(existing);
       this.data.activeStudentId = existing.id;
-      localStorage.setItem(LEGACY_NAME_KEY, existing.name);
+      safeSetStorage(LEGACY_NAME_KEY, existing.name);
       this.emit();
       return existing;
     }
     const created = makeStudent({ name: cleanName, avatar, phase });
     this.data.students.push(created);
     this.data.activeStudentId = created.id;
-    localStorage.setItem(LEGACY_NAME_KEY, created.name);
+    safeSetStorage(LEGACY_NAME_KEY, created.name);
     this.emit();
     return created;
   }
@@ -331,11 +348,53 @@ class MathscapeStore {
     this.save();
   }
 
-  addBonusXp(amount = 5) {
+  recordExp(amount, reason = 'Aktivitas belajar', worldId = 0) {
+    const stu = this.getActiveStudent();
+    const safe = Math.max(0, Math.round(Number(amount) || 0));
+    if (!stu || safe <= 0) return 0;
+    if (!Array.isArray(stu.expHistory)) stu.expHistory = [];
+    stu.expHistory.unshift({
+      id: createId('exp'),
+      amount: safe,
+      reason: String(reason || 'Aktivitas belajar').slice(0, 90),
+      worldId: Number(worldId) || 0,
+      createdAt: new Date().toISOString()
+    });
+    if (stu.expHistory.length > 120) stu.expHistory.length = 120;
+    return safe;
+  }
+
+  getExpHistory() {
+    const stu = this.getActiveStudent();
+    if (!stu) return [];
+    return Array.isArray(stu.expHistory) ? stu.expHistory : [];
+  }
+
+  setLastWorldId(worldId) {
+    const stu = this.getActiveStudent();
+    const wid = Math.max(1, Math.min(5, Number(worldId) || 1));
+    if (!stu) return wid;
+    if (stu.unlockedWorlds?.includes(wid)) {
+      stu.lastWorldId = wid;
+      this.save();
+    }
+    return this.getLastWorldId();
+  }
+
+  getLastWorldId() {
+    const stu = this.getActiveStudent();
+    if (!stu) return 1;
+    const unlocked = Array.isArray(stu.unlockedWorlds) && stu.unlockedWorlds.length > 0 ? stu.unlockedWorlds : [1];
+    if (stu.lastWorldId && unlocked.includes(stu.lastWorldId)) return stu.lastWorldId;
+    return Math.max(...unlocked);
+  }
+
+  addBonusXp(amount = 5, reason = 'Tebak Pola Cepat') {
     const stu = this.getActiveStudent();
     const safe = Math.max(0, Math.min(20, Math.round(Number(amount) || 0)));
     if (!stu || safe <= 0) return 0;
     stu.xp = (stu.xp || 0) + safe;
+    this.recordExp(safe, reason, 0);
     this._touchStreak(stu);
     this.save();
     return safe;
@@ -429,6 +488,7 @@ class MathscapeStore {
     if (isCorrect) {
       stu.playgroundPredictions.correct += 1;
       stu.xp += 15;
+      this.recordExp(15, 'Prediksi benar di Playground 3D', 0);
       this.recordIndicator('predictions', 90);
       if (stu.playgroundPredictions.correct >= 2) {
         this.awardBadge('prediction-master');
@@ -455,6 +515,7 @@ class MathscapeStore {
       createdAt: new Date().toISOString()
     });
     stu.xp += 25;
+    this.recordExp(25, `Membuat pola: ${String(title || 'Pola Buatanku').slice(0, 40)}`, 0);
     this.recordIndicator('generalizing', 80);
     this.emit();
   }
@@ -471,11 +532,14 @@ class MathscapeStore {
     const bestStars = Math.max(prev?.stars || 0, stars);
 
     if (!prev) {
-      stu.xp += Math.round(clampedScore * 0.8 + 40);
+      const gained = Math.round(clampedScore * 0.8 + 40);
+      stu.xp += gained;
+      this.recordExp(gained, `Menyelesaikan ${questTitle}`, worldId);
       stu.stars += bestStars;
     } else {
       if (bestStars > prev.stars) stu.stars += (bestStars - prev.stars);
       stu.xp += 20;
+      this.recordExp(20, `Mengulang ${questTitle}`, worldId);
     }
 
     stu.completedQuests[questId] = {

@@ -64,7 +64,7 @@ export class PlayerController {
     this.tapTarget = null;
   }
 
-  update(position, dt, { bounds = { minX: -18, maxX: 18, minZ: -13, maxZ: 13 }, colliders = [], bridgeUnlocked = false, riverRange = { minX: 6.2, maxX: 11.4, bridgeMinZ: -1.5, bridgeMaxZ: 1.5 } } = {}) {
+  update(position, dt, { bounds = { minX: -18, maxX: 18, minZ: -13, maxZ: 13 }, colliders = [], bridgeUnlocked = false, riverRange = { minX: 6.2, maxX: 11.4, bridgeMinZ: -1.5, bridgeMaxZ: 1.5 }, cameraYaw = null } = {}) {
     if (!this.enabled || this.locked) {
       this.speedRatio = THREE.MathUtils.damp(this.speedRatio, 0, 10, dt);
       // Gravity settle even while talking
@@ -86,7 +86,16 @@ export class PlayerController {
 
     if (Math.hypot(ix, iz) > 0.08) {
       this.tapTarget = null;
-      _dir.set(ix, 0, iz).normalize();
+      if (cameraYaw !== null && Number.isFinite(cameraYaw)) {
+        const fwdX = Math.sin(cameraYaw);
+        const fwdZ = Math.cos(cameraYaw);
+        const rightX = -fwdZ;
+        const rightZ = fwdX;
+        const moveForward = -iz;
+        _dir.set(fwdX * moveForward + rightX * ix, 0, fwdZ * moveForward + rightZ * ix).normalize();
+      } else {
+        _dir.set(ix, 0, iz).normalize();
+      }
     } else if (this.tapTarget) {
       _dir.set(this.tapTarget.x - position.x, 0, this.tapTarget.z - position.z);
       const dist = _dir.length();

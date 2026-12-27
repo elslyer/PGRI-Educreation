@@ -17,6 +17,21 @@ class AudioManager {
       wrong: document.getElementById('sfx-wrong')
     };
     if (this.bgm) this.bgm.volume = 0.28;
+
+    const unlock = () => {
+      try {
+        if (this.audioCtx && this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+        if (this.started && !this.muted && this.bgm && this.bgm.paused) {
+          this.bgm.play().catch(() => {});
+        }
+      } catch {
+        // Ignore browser autoplay restrictions until user clicks again
+      }
+    };
+    window.addEventListener('touchend', unlock, { passive: true, capture: true });
+    window.addEventListener('pointerup', unlock, { passive: true, capture: true });
   }
 
   setMuted(muted) {

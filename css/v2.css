@@ -3698,3 +3698,931 @@ html[data-theme="dark"] .sd-msg.is-warn {
   border-color: #F59E0B;
   color: #FDE68A;
 }
+
+/* =========================================================================
+   EVALUATION UPDATES — Icons, EXP Box & History, Compact Playground, 1P/3P & Zoom
+   ========================================================================= */
+
+/* Sun/Moon & Speaker icon toggle buttons */
+.icon-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.icon-toggle-btn.compact-icon-btn {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+}
+
+.icon-toggle-btn.is-muted {
+  opacity: 0.72;
+}
+
+#btn-setting-theme,
+#btn-setting-audio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Standalone clickable EXP box (Main Room + Stage HUD) */
+.welcome-resume-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.exp-box-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 13px;
+  border-radius: 12px;
+  border: 2px solid #F59E0B;
+  background: #FFFBEB;
+  color: #92400E;
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(217, 119, 6, 0.25);
+  transition: transform 0.14s var(--ease-game), background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.exp-box-btn:hover {
+  transform: translateY(-1px);
+  background: #FEF3C7;
+}
+
+.exp-box-btn:active {
+  transform: translateY(1px);
+}
+
+.exp-star-icon {
+  color: #D97706;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.hud-profile-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+}
+
+.hud-exp-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  background: rgba(255, 251, 235, 0.96);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.2);
+}
+
+/* EXP History Modal */
+.exp-history-card {
+  width: min(460px, 100%);
+}
+
+.exp-history-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.exp-history-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #FFFBEB;
+  border: 1.5px solid #FCD34D;
+  color: #92400E;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+}
+
+.exp-history-empty {
+  margin: 4px 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.exp-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.exp-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+}
+
+.exp-history-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.exp-history-meta strong {
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.exp-history-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.exp-history-amt {
+  flex-shrink: 0;
+  padding: 4px 9px;
+  border-radius: 10px;
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #6EE7B7;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* Stage HUD 1P/3P & Zoom buttons */
+.hud-cam-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-view-btn {
+  min-width: 44px;
+  font-weight: 700;
+}
+
+.hud-view-btn.is-active {
+  background: var(--blue);
+  border-color: #93C5FD;
+}
+
+.hud-zoom-btn {
+  width: 38px;
+  min-width: 38px;
+  padding: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-svg-btn {
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Character preview zoom buttons */
+.char-zoom-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 4;
+}
+
+.char-zoom-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: rgba(255, 255, 255, 0.92);
+  color: #0F172A;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
+}
+
+.char-zoom-btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+/* Compact Playground control box (shorter vertically so 3D bars breathe) */
+.playground-dock.playground-dock-compact {
+  padding: 10px 14px;
+  border-radius: 14px;
+}
+
+.playground-dock-compact .pg-head-row {
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.pg-head-text {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.playground-dock-compact .pg-prompt {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.playground-dock-compact .pg-controls-grid {
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: 8px 12px;
+  margin-bottom: 6px;
+  align-items: center;
+}
+
+.playground-dock-compact .pg-ctrl label {
+  font-size: 0.75rem;
+  margin-bottom: 2px;
+}
+
+.pg-compact-select {
+  padding: 4px 8px;
+  font-size: 0.82rem;
+  min-height: 30px;
+}
+
+.playground-dock-compact .pg-predict-row {
+  gap: 8px;
+}
+
+.pg-compact-input {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 0.9rem;
+}
+
+.pg-compact-btn {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 0.84rem;
+}
+
+.pg-compact-fb {
+  margin-top: 6px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 680px) {
+  .playground-dock-compact .pg-controls-grid {
+    grid-template-columns: repeat(2, minmax(110px, 1fr));
+  }
+}
+
+/* Dark mode overrides for new controls */
+html[data-theme="dark"] .exp-box-btn {
+  background: #451A03;
+  border-color: #F59E0B;
+  color: #FDE68A;
+  box-shadow: 0 3px 0 rgba(2, 6, 23, 0.45);
+}
+
+html[data-theme="dark"] .exp-box-btn:hover {
+  background: #78350F;
+}
+
+html[data-theme="dark"] .exp-star-icon {
+  color: #FBBF24;
+}
+
+html[data-theme="dark"] .exp-history-summary {
+  background: #451A03;
+  border-color: #D97706;
+  color: #FDE68A;
+}
+
+html[data-theme="dark"] .exp-history-amt {
+  background: #064E3B;
+  border-color: #10B981;
+  color: #D1FAE5;
+}
+
+html[data-theme="dark"] .char-zoom-btn {
+  background: rgba(15, 23, 42, 0.9);
+  border-color: #334155;
+  color: #F8FAFC;
+}
+
+html[data-theme="dark"] .char-zoom-btn:hover {
+  border-color: #60A5FA;
+  color: #93C5FD;
+}
+
+/* =========================================================================
+   MOBILE OPTIMIZATION — Portrait, Small Phone, Landscape & Safe-Area Insets
+   ========================================================================= */
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+html,
+body {
+  height: 100dvh;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scene-layer canvas {
+  touch-action: none;
+}
+
+button,
+.btn-game,
+.hud-icon-btn,
+.hud-interact-btn,
+.hud-jump-btn,
+.nav-link {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.scroll-pane,
+.modal-card,
+.station-drawer,
+.exp-history-body,
+.welcome-interactive-grid,
+.topbar-nav {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Safe-area offsets on fixed chrome */
+.topbar-v2 {
+  padding-top: var(--safe-top);
+  padding-left: max(14px, var(--safe-left));
+  padding-right: max(14px, var(--safe-right));
+  height: calc(60px + var(--safe-top));
+}
+
+.ui-stage {
+  top: calc(60px + var(--safe-top));
+}
+
+.ui-stage.full-bleed {
+  top: 0;
+}
+
+.game-hud-top {
+  top: calc(12px + var(--safe-top));
+  left: max(12px, var(--safe-left));
+  right: max(12px, var(--safe-right));
+}
+
+.hud-joystick-wrap {
+  bottom: calc(18px + var(--safe-bottom));
+  left: max(16px, var(--safe-left));
+}
+
+.hud-controls-hint {
+  bottom: calc(16px + var(--safe-bottom));
+  right: max(16px, var(--safe-right));
+}
+
+.bottom-dock-wrap {
+  bottom: calc(12px + var(--safe-bottom));
+}
+
+.modal-backdrop {
+  padding:
+    max(12px, var(--safe-top))
+    max(12px, var(--safe-right))
+    max(12px, var(--safe-bottom))
+    max(12px, var(--safe-left));
+}
+
+.modal-card {
+  max-height: calc(100dvh - 28px - var(--safe-top) - var(--safe-bottom));
+}
+
+.toast-v2 {
+  bottom: calc(18px + var(--safe-bottom));
+}
+
+/* Coarse-pointer touch improvements (phones & tablets) */
+@media (pointer: coarse) {
+  input[type="text"],
+  input[type="number"],
+  input[type="password"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .pg-ctrl input[type="range"] {
+    min-height: 30px;
+  }
+
+  .pg-ctrl input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .pg-ctrl input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .hud-jump-btn {
+    min-width: 72px;
+    min-height: 52px;
+  }
+}
+
+/* Mobile portrait & narrow screens */
+@media (max-width: 720px) {
+  .topbar-v2 {
+    height: calc(54px + var(--safe-top));
+    gap: 8px;
+    padding-left: max(10px, var(--safe-left));
+    padding-right: max(10px, var(--safe-right));
+  }
+
+  .ui-stage {
+    top: calc(54px + var(--safe-top));
+  }
+
+  .welcome-pane {
+    padding:
+      calc(10px + var(--safe-top))
+      max(10px, var(--safe-right))
+      calc(12px + var(--safe-bottom))
+      max(10px, var(--safe-left));
+    gap: 10px;
+  }
+
+  .welcome-brand-block {
+    max-width: none;
+    width: 100%;
+    padding: 10px 14px 11px;
+    border-radius: 16px;
+    text-align: center;
+  }
+
+  .welcome-brand-block .menu-hero-title {
+    font-size: clamp(1.55rem, 7vw, 2.05rem);
+  }
+
+  .welcome-brand-block .menu-tagline {
+    font-size: 0.86rem;
+  }
+
+  .welcome-top-actions .menu-cta-center {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .welcome-top-actions .btn-menu-main {
+    flex: 1 1 140px;
+    width: auto;
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 0.92rem;
+  }
+
+  #btn-toggle-forest-preview {
+    flex: 1 1 100%;
+    min-height: 40px;
+  }
+
+  .welcome-bottom-dock {
+    width: 100%;
+  }
+
+  .welcome-quick-rail {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 16px;
+  }
+
+  .menu-utility-row {
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .welcome-bottom-dock .welcome-interactive-grid {
+    max-height: 52dvh;
+  }
+
+  .welcome-preview-bar {
+    bottom: calc(14px + var(--safe-bottom));
+    max-width: calc(100vw - 24px);
+    padding: 8px 10px 8px 14px;
+    gap: 8px;
+  }
+
+  .preview-hint {
+    font-size: 0.78rem;
+    white-space: normal;
+  }
+
+  /* Playable Stage HUD on phone */
+  .game-hud-top {
+    gap: 6px;
+    align-items: center;
+  }
+
+  .hud-profile-group {
+    gap: 5px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .hud-profile-chip {
+    padding: 5px 10px 5px 6px;
+    gap: 7px;
+    border-radius: 13px;
+    max-width: 165px;
+  }
+
+  .hud-avatar-emblem {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+
+  .hud-player-name {
+    font-size: 0.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 96px;
+  }
+
+  .hud-xp-track {
+    width: 44px;
+  }
+
+  .hud-exp-btn {
+    min-height: 38px;
+    padding: 4px 9px;
+    font-size: 0.78rem;
+    border-radius: 10px;
+  }
+
+  .hud-top-actions {
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .hud-icon-btn {
+    min-height: 36px;
+    padding: 4px 8px;
+    font-size: 0.76rem;
+    border-radius: 10px;
+  }
+
+  .hud-view-btn {
+    min-width: 38px;
+  }
+
+  .hud-zoom-btn,
+  .hud-svg-btn {
+    width: 34px;
+    min-width: 34px;
+  }
+
+  .hud-region-chip {
+    order: 3;
+    width: 100%;
+    padding: 5px 10px;
+    border-radius: 12px;
+  }
+
+  .hud-region-title {
+    font-size: 0.88rem;
+  }
+
+  .hud-region-obj {
+    font-size: 0.74rem;
+  }
+
+  .hud-joystick-wrap {
+    bottom: calc(16px + var(--safe-bottom));
+    left: max(12px, var(--safe-left));
+    right: max(12px, var(--safe-right));
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .hud-joystick-wrap .joy-base,
+  .hud-joystick-wrap .hud-jump-btn {
+    pointer-events: auto;
+  }
+
+  .joy-base {
+    width: 106px;
+    height: 106px;
+  }
+
+  .joy-knob {
+    width: 44px;
+    height: 44px;
+  }
+
+  .hud-prompt-wrap {
+    bottom: calc(134px + var(--safe-bottom));
+    max-width: calc(100vw - 24px);
+  }
+
+  .hud-interact-btn {
+    min-height: 46px;
+    padding: 8px 16px 8px 8px;
+    font-size: 0.88rem;
+  }
+
+  .mathi-dialogue-overlay {
+    bottom: calc(14px + var(--safe-bottom));
+    width: calc(100vw - 20px);
+  }
+
+  .mathi-dialogue-card {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .mathi-portrait-wrap {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+  }
+
+  .mathi-portrait-svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .mathi-dialogue-text {
+    font-size: 0.92rem;
+    margin-bottom: 8px;
+  }
+
+  .station-drawer {
+    left: max(10px, var(--safe-left));
+    right: max(10px, var(--safe-right));
+    bottom: calc(10px + var(--safe-bottom));
+    width: auto;
+    max-height: calc(78dvh - var(--safe-bottom));
+    padding: 15px;
+    border-radius: 16px;
+  }
+
+  .world-pane {
+    padding: 10px max(10px, var(--safe-right)) calc(116px + var(--safe-bottom)) max(10px, var(--safe-left));
+  }
+
+  .world-top-strip {
+    font-size: 0.8rem;
+    padding: 8px 12px;
+  }
+
+  .world-mathi-tip {
+    font-size: 0.78rem;
+    padding: 6px 12px;
+  }
+
+  .playground-pane {
+    padding: 10px max(10px, var(--safe-right)) calc(12px + var(--safe-bottom)) max(10px, var(--safe-left));
+  }
+
+  .playground-dock.playground-dock-compact {
+    max-height: 48dvh;
+    overflow-y: auto;
+    padding: 10px 12px;
+  }
+
+  .modal-card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .char-portrait-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .sd-token-strip {
+    gap: 6px;
+  }
+
+  .sd-num-row {
+    flex-wrap: wrap;
+  }
+
+  .sd-input {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .panel-actions.between {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .panel-actions.between > button {
+    flex: 1 1 130px;
+  }
+
+  .scroll-pane {
+    padding: 12px max(10px, var(--safe-right)) calc(24px + var(--safe-bottom)) max(10px, var(--safe-left));
+  }
+}
+
+/* Very small portrait phones (<= 420px) */
+@media (max-width: 420px) {
+  .welcome-quick-rail .compact-btn {
+    padding: 6px 9px;
+    font-size: 0.76rem;
+    min-height: 36px;
+  }
+
+  .hud-profile-chip {
+    max-width: 138px;
+  }
+
+  .hud-player-name {
+    max-width: 74px;
+  }
+
+  .joy-base {
+    width: 96px;
+    height: 96px;
+  }
+
+  .joy-knob {
+    width: 40px;
+    height: 40px;
+  }
+
+  .menu-player-pill {
+    font-size: 0.78rem;
+    padding: 5px 10px;
+  }
+}
+
+/* Landscape phone mode (short viewport height) */
+@media (max-height: 520px) and (orientation: landscape) {
+  .welcome-pane {
+    padding:
+      calc(8px + var(--safe-top))
+      max(14px, var(--safe-right))
+      calc(8px + var(--safe-bottom))
+      max(14px, var(--safe-left));
+  }
+
+  .welcome-brand-block {
+    padding: 6px 14px 8px;
+    border-radius: 14px;
+  }
+
+  .welcome-brand-block .menu-hero-title {
+    font-size: 1.45rem;
+  }
+
+  .welcome-brand-block .menu-tagline {
+    font-size: 0.78rem;
+  }
+
+  .welcome-quick-rail {
+    padding: 5px 10px;
+    border-radius: 14px;
+  }
+
+  .welcome-bottom-dock .welcome-interactive-grid {
+    max-height: 60dvh;
+  }
+
+  .joy-base {
+    width: 84px;
+    height: 84px;
+  }
+
+  .joy-knob {
+    width: 36px;
+    height: 36px;
+  }
+
+  .hud-joystick-wrap {
+    bottom: calc(10px + var(--safe-bottom));
+    left: max(14px, var(--safe-left));
+    right: auto;
+  }
+
+  .hud-controls-hint {
+    display: none;
+  }
+
+  .hud-prompt-wrap {
+    bottom: calc(14px + var(--safe-bottom));
+  }
+
+  .hud-region-chip {
+    padding: 4px 12px;
+  }
+
+  .hud-region-title {
+    font-size: 0.84rem;
+  }
+
+  .hud-region-obj {
+    font-size: 0.72rem;
+  }
+
+  .station-drawer {
+    top: calc(64px + var(--safe-top));
+    bottom: calc(10px + var(--safe-bottom));
+    left: auto;
+    right: max(12px, var(--safe-right));
+    width: min(420px, 56vw);
+    max-height: none;
+    padding: 12px 14px;
+  }
+
+  .mathi-dialogue-overlay {
+    bottom: calc(10px + var(--safe-bottom));
+    width: min(640px, 84vw);
+  }
+
+  .mathi-dialogue-card {
+    padding: 10px 14px;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .mathi-portrait-wrap {
+    width: 44px;
+    height: 44px;
+  }
+
+  .mathi-dialogue-text {
+    font-size: 0.86rem;
+    margin-bottom: 6px;
+  }
+
+  .playground-dock.playground-dock-compact {
+    padding: 7px 12px;
+    max-height: 44dvh;
+    overflow-y: auto;
+  }
+
+  .char-preview-stage {
+    height: 190px;
+  }
+}
+
+

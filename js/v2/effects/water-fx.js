@@ -24,7 +24,8 @@ export function initWaterEffects() {
   function resize() {
     width = window.innerWidth;
     height = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isCoarse = window.matchMedia?.('(pointer: coarse)').matches;
+    dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1.5 : 2);
     canvas.width = Math.max(1, Math.round(width * dpr));
     canvas.height = Math.max(1, Math.round(height * dpr));
     canvas.style.width = `${width}px`;
@@ -50,12 +51,12 @@ export function initWaterEffects() {
   }
 
   function onPointerMove(e) {
-    if (isReduced()) return;
+    if (isReduced() || e.pointerType === 'touch') return;
     const now = performance.now();
     const dx = e.clientX - lastX;
     const dy = e.clientY - lastY;
     const dist = Math.hypot(dx, dy);
-    if (dist < 7 && now - lastMoveTime < 28) return;
+    if (dist < 42 || now - lastMoveTime < 110) return;
 
     lastX = e.clientX;
     lastY = e.clientY;
@@ -64,28 +65,28 @@ export function initWaterEffects() {
     trail.push({
       x: e.clientX,
       y: e.clientY,
-      r: 4 + Math.min(6, dist * 0.14),
-      maxR: 26 + Math.min(20, dist * 0.45),
-      alpha: 0.42,
+      r: 3 + Math.min(3, dist * 0.04),
+      maxR: 15 + Math.min(10, dist * 0.14),
+      alpha: 0.2,
       life: 0,
-      maxLife: 0.56
+      maxLife: 0.42
     });
-    if (trail.length > 42) trail.shift();
+    if (trail.length > 8) trail.shift();
     schedule();
   }
 
   function onPointerDown(e) {
     const reduced = isReduced();
-    // Riak air utama (cincin ganda)
+    // Riak air utama (lembut, cincin tunggal/ganda ringan)
     ripples.push({
       x: e.clientX,
       y: e.clientY,
       r: 4,
-      maxR: reduced ? 36 : 74,
-      alpha: 0.72,
+      maxR: reduced ? 32 : 58,
+      alpha: 0.56,
       life: 0,
-      maxLife: reduced ? 0.25 : 0.62,
-      lineW: 2.6,
+      maxLife: reduced ? 0.24 : 0.52,
+      lineW: 2.1,
       delay: 0
     });
     if (!reduced) {
@@ -93,32 +94,32 @@ export function initWaterEffects() {
         x: e.clientX,
         y: e.clientY,
         r: 2,
-        maxR: 48,
-        alpha: 0.52,
+        maxR: 38,
+        alpha: 0.36,
         life: 0,
-        maxLife: 0.48,
-        lineW: 1.6,
+        maxLife: 0.4,
+        lineW: 1.3,
         delay: 0.08
       });
       // Percikan titik air halus di sekeliling titik klik
-      for (let i = 0; i < 6; i++) {
-        const ang = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
-        const speed = 42 + Math.random() * 34;
+      for (let i = 0; i < 4; i++) {
+        const ang = (Math.PI * 2 * i) / 4 + Math.random() * 0.45;
+        const speed = 34 + Math.random() * 24;
         trail.push({
-          x: e.clientX + Math.cos(ang) * 6,
-          y: e.clientY + Math.sin(ang) * 6,
+          x: e.clientX + Math.cos(ang) * 5,
+          y: e.clientY + Math.sin(ang) * 5,
           vx: Math.cos(ang) * speed,
           vy: Math.sin(ang) * speed,
-          r: 3.2,
-          maxR: 10,
-          alpha: 0.6,
+          r: 2.4,
+          maxR: 8,
+          alpha: 0.42,
           life: 0,
-          maxLife: 0.42,
+          maxLife: 0.34,
           droplet: true
         });
       }
     }
-    if (ripples.length > 26) ripples.splice(0, ripples.length - 26);
+    if (ripples.length > 16) ripples.splice(0, ripples.length - 16);
     schedule();
   }
 

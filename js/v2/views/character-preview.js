@@ -31,6 +31,11 @@ export function createCharacterPreview(containerEl, { theme = 'light' } = {}) {
   let currentTheme = theme;
   let disposed = false;
   let loadSeq = 0;
+  let zoomDist = 4.15;
+  let targetZoomDist = 4.15;
+  let stageEl = null;
+  let pinchStartDist = null;
+  let pinchStartZoom = 4.15;
 
   let canvasWrap = null;
   let statusEl = null;
@@ -45,6 +50,10 @@ export function createCharacterPreview(containerEl, { theme = 'light' } = {}) {
         <div class="char-preview-canvas-wrap"></div>
         <img class="char-preview-fallback" alt="" hidden />
         <div class="char-preview-status">Memuat animasi 3D...</div>
+        <div class="char-zoom-controls" role="group" aria-label="Zoom karakter">
+          <button type="button" class="char-zoom-btn" data-zoom="in" title="Perbesar" aria-label="Perbesar karakter">+</button>
+          <button type="button" class="char-zoom-btn" data-zoom="out" title="Perkecil" aria-label="Perkecil karakter">−</button>
+        </div>
         <div class="char-preview-label"></div>
       </div>
       <div class="char-anim-bar" role="group" aria-label="Pilih gerakan karakter">
@@ -64,14 +73,58 @@ export function createCharacterPreview(containerEl, { theme = 'light' } = {}) {
       });
     });
 
-    const stage = containerEl.querySelector('.char-preview-stage');
-    stage.addEventListener('pointerdown', (e) => {
+    containerEl.querySelectorAll('[data-zoom]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const dir = btn.dataset.zoom === 'in' ? -0.55 : 0.55;
+        targetZoomDist = Math.max(1.9, Math.min(6.4, targetZoomDist + dir));
+      });
+    });
+
+    stageEl = containerEl.querySelector('.char-preview-stage');
+    stageEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.char-zoom-controls')) return;
       dragging = true;
       autoSpin = false;
       lastPointerX = e.clientX;
     });
+    stageEl.addEventListener('wheel', onWheel, { passive: false });
+    stageEl.addEventListener('touchstart', onTouchStart, { passive: true });
+    stageEl.addEventListener('touchmove', onTouchMove, { passive: false });
+    stageEl.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerup', onPointerUp, { passive: true });
+  }
+
+  function onWheel(e) {
+    e.preventDefault();
+    targetZoomDist = Math.max(1.9, Math.min(6.4, targetZoomDist + e.deltaY * 0.004));
+  }
+
+  function onTouchStart(e) {
+    if (e.touches.length === 2) {
+      pinchStartDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      pinchStartZoom = targetZoomDist;
+    }
+  }
+
+  function onTouchMove(e) {
+    if (e.touches.length === 2 && pinchStartDist) {
+      e.preventDefault();
+      const d = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      const ratio = pinchStartDist / Math.max(10, d);
+      targetZoomDist = Math.max(1.9, Math.min(6.4, pinchStartZoom * ratio));
+    }
+  }
+
+  function onTouchEnd() {
+    pinchStartDist = null;
   }
 
   function onPointerMove(e) {
@@ -311,6 +364,12 @@ export function createCharacterPreview(containerEl, { theme = 'light' } = {}) {
       if (ringMesh) {
         ringMesh.rotation.z += dt * 0.6;
       }
+      if (camera) {
+        zoomDist = THREE.MathUtils.lerp(zoomDist, targetZoomDist, Math.min(1, dt * 10));
+        const ratio = zoomDist / 4.15;
+        camera.position.set(0, 0.96 + 0.42 * ratio, zoomDist);
+        camera.lookAt(0, 0.96, 0);
+      }
       renderer.render(scene, camera);
       rafId = requestAnimationFrame(tick);
     };
@@ -341,6 +400,12 @@ export function createCharacterPreview(containerEl, { theme = 'light' } = {}) {
   function dispose() {
     disposed = true;
     stopLoop();
+    if (stageEl) {
+      stageEl.removeEventListener('wheel', onWheel);
+      stageEl.removeEventListener('touchstart', onTouchStart);
+      stageEl.removeEventListener('touchmove', onTouchMove);
+      stageEl.removeEventListener('touchend', onTouchEnd);
+    }
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
     clearModel();
